@@ -1,0 +1,475 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Anes Travel — دليل الأماكن السياحية (100 مكان)</title>
+
+<!-- Leaflet for map -->
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<style>
+  :root{--accent:#0b79d0;--card-bg:#ffffff}
+  html,body{height:100%;margin:0;font-family:Tahoma,Arial,Helvetica,sans-serif;background:#e9f2ef}
+  /* background natural */
+  body::before{
+    content:"";position:fixed;inset:0;background-image:url('https://images.unsplash.com/photo-1501785888041-af3ef285b470?auto=format&fit=crop&w=1800&q=60');background-size:cover;filter:blur(6px) brightness(0.6);z-index:-2;
+  }
+  header{background:rgba(255,255,255,0.85);backdrop-filter:blur(4px);padding:12px 16px;display:flex;align-items:center;gap:12px;box-shadow:0 2px 8px rgba(0,0,0,0.08)}
+  h1{margin:0;font-size:20px;color:#063449}
+  .brand-sub{color:#2b6777;font-size:13px}
+  .container{max-width:1200px;margin:14px auto;padding:12px;background:rgba(255,255,255,0.9);border-radius:12px;box-shadow:0 6px 24px rgba(0,0,0,0.08)}
+  .controls{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+  input[type=text]{padding:10px;border-radius:10px;border:1px solid #cfd8dc;width:320px;font-size:15px}
+  button{padding:9px 12px;border-radius:10px;border:0;background:var(--accent);color:#fff;cursor:pointer;font-weight:600}
+  button.ghost{background:#fff;color:var(--accent);border:1px solid rgba(11,121,208,0.15)}
+  .filters{display:flex;gap:6px;flex-wrap:wrap}
+  .filters button{background:#fff;color:#333;border:1px solid #e1eef6;padding:8px 10px}
+  .layout{display:grid;grid-template-columns:1fr 380px;gap:12px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
+  .card{background:var(--card-bg);border-radius:10px;padding:10px;box-shadow:0 2px 8px rgba(2,6,23,0.06);overflow:hidden}
+  .card img{width:100%;height:160px;object-fit:cover;border-radius:8px}
+  .meta{display:flex;justify-content:space-between;align-items:center;margin-top:8px}
+  .badge{background:#eef7ff;color:var(--accent);padding:4px 8px;border-radius:6px;font-size:12px}
+  .small{font-size:13px;color:#444}
+  #map{height:580px;border-radius:10px}
+  .detail{display:none}
+  .back{margin-bottom:10px}
+  .stars{cursor:pointer;font-size:20px}
+  .comment{border-top:1px solid #eee;padding:10px 0}
+  footer{margin-top:10px;color:#555;font-size:13px;text-align:center}
+  @media (max-width:980px){ .layout{grid-template-columns:1fr} #map{height:320px} input[type=text]{width:60%} }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>Anes Travel</h1>
+    <div class="brand-sub">دليل الأماكن السياحية في الجزائر — 100 مكان مدمج بالصور</div>
+  </div>
+  <div style="flex:1"></div>
+  <button id="locateBtn" title="تحديد موقعي">📍 حدد موقعي</button>
+</header>
+
+<div class="container">
+  <div class="controls">
+    <input id="searchBox" type="text" placeholder="اكتب اسم الولاية أو جزء منه (مثال: الجزائر، وهران، تمنراست)...">
+    <button id="searchBtn">🔎 بحث</button>
+    <button id="clearBtn" class="ghost">🔄 رجوع</button>
+
+    <div style="flex:1"></div>
+
+    <div class="filters" aria-hidden="false">
+      <button class="filterBtn" data-type="شواطئ">🏖 شواطئ</button>
+      <button class="filterBtn" data-type="وديان">🏞 وديان</button>
+      <button class="filterBtn" data-type="سدود">💧 سدود</button>
+      <button class="filterBtn" data-type="هضاب">⛰ هضاب</button>
+      <button class="filterBtn" data-type="سهول">🌾 سهول</button>
+      <button class="filterBtn" data-type="أنهار">🌊 أنهار</button>
+      <button class="filterBtn" data-type="جبال">🏔 جبال</button>
+      <button class="filterBtn" data-type="غابات">🌳 غابات</button>
+    </div>
+  </div>
+
+  <div class="layout">
+    <div>
+      <div id="resultsInfo" class="small">عرض 100 نتيجة</div>
+      <div id="grid" class="grid" aria-live="polite"></div>
+    </div>
+
+    <div>
+      <div id="map" aria-label="خريطة الأماكن"></div>
+      <div style="margin-top:8px;display:flex;gap:8px;justify-content:space-between;align-items:center">
+        <div class="small">انقر على أي مكان لعرض التفاصيل أو إظهار الأماكن القريبة</div>
+        <button id="showAllBtn" class="ghost">عرض الكل</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="detailView" class="detail">
+    <button id="backBtn" class="back ghost">⬅️ رجوع</button>
+    <div id="detailCard" class="card"></div>
+  </div>
+
+  <footer>التعليقات والتقييمات محفوظة محلياً في متصفحك — صور من Unsplash</footer>
+</div>
+
+<script>
+/*
+  بيانات 100 مكان داخل مصفوفة places.
+  كل عنصر: id, name, state (wilaya), type, description, lat, lng, image
+  ملاحظات:
+  - الصور مأخوذة عبر source.unsplash.com بكلمات مفتاحية مناسبة لكل مكان.
+  - البحث يدعم التطبيع العربي (همزات/تاء مربوطة/فراغات..)
+*/
+
+// Normalize helper (Arabic)
+function normalizeText(s){
+  if(!s) return '';
+  return s.toString()
+    .replace(/[ًٌٍَُِْـ]/g,'') // harakat
+    .replace(/[آأإ]/g,'ا')
+    .replace(/ى/g,'ي')
+    .replace(/ؤ|ئ/g,'ء')
+    .replace(/ة/g,'ه')
+    .replace(/\s+/g,' ')
+    .trim()
+    .toLowerCase();
+}
+
+// 100 أماكن — موزعة على الولايات (إحداثيات تقريبية)
+const places = [
+  {"id":"p1","name":"القصبة","state":"الجزائر","type":"تاريخي","description":"الحي العتيق والقصبة في قلب العاصمة، موقع تراث عالمي.","lat":36.7529,"lng":3.0588,"image":"https://source.unsplash.com/1200x800/?algiers,casbah"},
+  {"id":"p2","name":"حديقة التجارب","state":"الجزائر","type":"طبيعة","description":"حديقة نباتية كبيرة في الجزائر العاصمة.","lat":36.7506,"lng":3.0583,"image":"https://source.unsplash.com/1200x800/?botanical,garden"},
+  {"id":"p3","name":"سانتا كروز","state":"وهران","type":"تاريخي","description":"قلعة سانتا كروز تطل على وهران والبحر.","lat":35.6911,"lng":-0.6346,"image":"https://source.unsplash.com/1200x800/?castle,seaside"},
+  {"id":"p4","name":"ساحة 1 نوفمبر","state":"وهران","type":"ميدان","description":"ساحة مركزية في وهران.","lat":35.6971,"lng":-0.6340,"image":"https://source.unsplash.com/1200x800/?town,square"},
+  {"id":"p5","name":"جسر سيدي مسيد","state":"قسنطينة","type":"معلم","description":"جسر معلّق وإطلالات مدهشة.","lat":36.3650,"lng":6.6147,"image":"https://source.unsplash.com/1200x800/?suspension,bridge"},
+  {"id":"p6","name":"مسرح قسنطينة","state":"قسنطينة","type":"ثقافي","description":"مركز ثقافي وعروض فنية.","lat":36.3649,"lng":6.6131,"image":"https://source.unsplash.com/1200x800/?theatre,concert"},
+  {"id":"p7","name":"كورنيش عنابة","state":"عنابة","type":"بحري","description":"كورنيش عنابة للتمشية والبحر.","lat":36.9000,"lng":7.7667,"image":"https://source.unsplash.com/1200x800/?seaside,promenade"},
+  {"id":"p8","name":"موقع تيبازة الأثري","state":"تيبازة","type":"آثاري","description":"آثار رومانية ساحلية بمشاهد رائعة.","lat":36.5896,"lng":2.4476,"image":"https://source.unsplash.com/1200x800/?ruins,roman"},
+  {"id":"p9","name":"القصبة - تلمسان","state":"تلمسان","type":"تاريخي","description":"مواقع تاريخية وتراثية في تلمسان.","lat":34.8810,"lng":-1.3167,"image":"https://source.unsplash.com/1200x800/?old,city"},
+  {"id":"p10","name":"جبال القبائل","state":"تيزي وزو","type":"جبال","description":"سلاسل جبلية وطبيعة خلابة في منطقة القبائل.","lat":36.7110,"lng":4.0499,"image":"https://source.unsplash.com/1200x800/?mountains,forest"},
+  {"id":"p11","name":"رأس كابل","state":"بجاية","type":"منحدر بحري","description":"منحدرات صخرية وإطلالات على البحر المتوسط.","lat":36.7667,"lng":5.0667,"image":"https://source.unsplash.com/1200x800/?cliff,sea"},
+  {"id":"p12","name":"واد مزاب","state":"غرداية","type":"ثقافي","description":"وادي مزاب ومدينة غرداية ذات الطابع المعماري الفريد.","lat":32.4842,"lng":3.6786,"image":"https://source.unsplash.com/1200x800/?desert,oasis"},
+  {"id":"p13","name":"واحات ورقلة","state":"ورقلة","type":"طبيعة","description":"واحات نخل وسط الصحراء والبيئة التقليدية.","lat":31.9497,"lng":5.3258,"image":"https://source.unsplash.com/1200x800/?oasis,palm"},
+  {"id":"p14","name":"جبال الهقار","state":"تمنراست","type":"جبال","description":"سلسلة جبلية صحراوية وجمال طبيعي فريد.","lat":22.7850,"lng":5.5228,"image":"https://source.unsplash.com/1200x800/?hoggars,mountains"},
+  {"id":"p15","name":"شواطئ سكيكدة","state":"سكيكدة","type":"شواطئ","description":"سواحل ورمال جميلة على المتوسط.","lat":36.8765,"lng":6.9122,"image":"https://source.unsplash.com/1200x800/?beach,sand"},
+  {"id":"p16","name":"منابع وادي الصومام","state":"بومرداس","type":"أنهار","description":"منابع ووادي غني بالطبيعة.","lat":36.7680,"lng":3.5170,"image":"https://source.unsplash.com/1200x800/?river,valley"},
+  {"id":"p17","name":"قصر الباي","state":"البليدة","type":"تاريخي","description":"مواقع تاريخية وقصور في منطقة البليدة.","lat":36.4700,"lng":2.8333,"image":"https://source.unsplash.com/1200x800/?palace,historic"},
+  {"id":"p18","name":"سهول القبائل","state":"المدية","type":"سهول","description":"سهول ومناظر طبيعية واسعة.","lat":36.2667,"lng":2.7833,"image":"https://source.unsplash.com/1200x800/?plain,green"},
+  {"id":"p19","name":"شواطئ بومرداس","state":"بومرداس","type":"شواطئ","description":"سواحل قريبة من العاصمة تستحق الزيارة.","lat":36.7670,"lng":3.5170,"image":"https://source.unsplash.com/1200x800/?coast,beach"},
+  {"id":"p20","name":"قلاع تلمسان","state":"تلمسان","type":"تاريخي","description":"آثار وقلاع تاريخية في الغرب الجزائري.","lat":34.8799,"lng":-1.3169,"image":"https://source.unsplash.com/1200x800/?fort,castle"},
+  {"id":"p21","name":"محمية بجاية","state":"بجاية","type":"غابات","description":"مساحات محمية وغابات جبلية.","lat":36.7519,"lng":5.0823,"image":"https://source.unsplash.com/1200x800/?forest,hills"},
+  {"id":"p22","name":"مغارات قورايا","state":"بشار","type":"طبيعة","description":"تشكيلات صخرية وكهوف في الصحراء.","lat":31.6000,"lng":-2.2167,"image":"https://source.unsplash.com/1200x800/?cave,rocks"},
+  {"id":"p23","name":"وديان تيزي وزو","state":"تيزي وزو","type":"وديان","description":"أودية خلابة ومسارات مشي.","lat":36.7120,"lng":4.0490,"image":"https://source.unsplash.com/1200x800/?valley,trail"},
+  {"id":"p24","name":"الجبال الشمالية - سطيف","state":"سطيف","type":"جبال","description":"مرتفعات وطبيعة جبلية قريبة من سطيف.","lat":36.1941,"lng":5.4131,"image":"https://source.unsplash.com/1200x800/?mountain,ridge"},
+  {"id":"p25","name":"مسرح وهران","state":"وهران","type":"ثقافي","description":"مسرح وفعاليات ثقافية.","lat":35.6975,"lng":-0.6330,"image":"https://source.unsplash.com/1200x800/?theatre,stage"},
+  {"id":"p26","name":"حدائق مستغانم","state":"مستغانم","type":"طبيعة","description":"حدائق ومتنزهات جميلة.","lat":35.9311,"lng":0.0892,"image":"https://source.unsplash.com/1200x800/?park,garden"},
+  {"id":"p27","name":"واحة بسكرة","state":"بسكرة","type":"واحات","description":"واحات ودروب وبيئة ساحرة.","lat":34.8583,"lng":5.7306,"image":"https://source.unsplash.com/1200x800/?palm,oasis"},
+  {"id":"p28","name":"شلالات وبحيرات محلية","state":"تيارت","type":"طبيعة","description":"مناطق مائية وجمال ريفي.","lat":35.3750,"lng":1.3194,"image":"https://source.unsplash.com/1200x800/?waterfall,lake"},
+  {"id":"p29","name":"سواحل جيجل","state":"جيجل","type":"شواطئ","description":"سواحل وصخور ومشاهد بحرية.","lat":36.8100,"lng":5.7667,"image":"https://source.unsplash.com/1200x800/?rocky,coast"},
+  {"id":"p30","name":"المهرجانات التقليدية - الأغواط","state":"الأغواط","type":"ثقافي","description":"مهرجانات تراثية وفعاليات محلية.","lat":33.8833,"lng":2.8833,"image":"https://source.unsplash.com/1200x800/?festival,culture"},
+  {"id":"p31","name":"سهل البويرة","state":"البويرة","type":"سهول","description":"سهول خضراء ومناظر ريفية.","lat":36.3740,"lng":3.8990,"image":"https://source.unsplash.com/1200x800/?fields,meadow"},
+  {"id":"p32","name":"بحيرة محلية - المدية","state":"المدية","type":"مياه","description":"بحيرات صغيرة ومناطق استجمام.","lat":36.2667,"lng":2.7833,"image":"https://source.unsplash.com/1200x800/?lake,water"},
+  {"id":"p33","name":"مواقع أثرية قرب باتنة","state":"باتنة","type":"آثاري","description":"آثار رومانية ومواقع تاريخية في الأوراس.","lat":35.5643,"lng":6.1750,"image":"https://source.unsplash.com/1200x800/?roman,ruins"},
+  {"id":"p34","name":"منحدرات بومرداس","state":"بومرداس","type":"منحدر","description":"منحدرات وإطلالات بحرية.","lat":36.7670,"lng":3.5170,"image":"https://source.unsplash.com/1200x800/?cliff,view"},
+  {"id":"p35","name":"قسنطينة القديمة","state":"قسنطينة","type":"تاريخي","description":"أزقة وجسور ومواقع قديمة.","lat":36.3656,"lng":6.6167,"image":"https://source.unsplash.com/1200x800/?old,town"},
+  {"id":"p36","name":"كورنيش عنابة - شاطئ الأرسيف","state":"عنابة","type":"شواطئ","description":"شاطئ شعبي للسباحة والنزهة.","lat":36.9000,"lng":7.7667,"image":"https://source.unsplash.com/1200x800/?beach,boardwalk"},
+  {"id":"p37","name":"قصر الأمير - البليدة","state":"البليدة","type":"تاريخي","description":"مواقع أثرية وعمارة تقليدية.","lat":36.4700,"lng":2.8333,"image":"https://source.unsplash.com/1200x800/?historic,architecture"},
+  {"id":"p38","name":"جبال الأوراس - باتنة","state":"باتنة","type":"جبال","description":"تضاريس جبلية ومسارات مشي.","lat":35.5550,"lng":6.1720,"image":"https://source.unsplash.com/1200x800/?mountain,trail"},
+  {"id":"p39","name":"مآثر ولاية الأغواط","state":"الأغواط","type":"تاريخي","description":"تراث محلي ومواقع تاريخية في الوسط الصحراوي.","lat":33.8833,"lng":2.8833,"image":"https://source.unsplash.com/1200x800/?ancient,site"},
+  {"id":"p40","name":"سواحل مستغانم","state":"مستغانم","type":"شواطئ","description":"شواطئ رملية ومياه هادئة.","lat":35.9311,"lng":0.0892,"image":"https://source.unsplash.com/1200x800/?sandy,beach"},
+  {"id":"p41","name":"واحة تيميمون","state":"تيميمون","type":"واحات","description":"مدينة طينية وكثبان ورمال حمراء.","lat":29.2461,"lng":0.2655,"image":"https://source.unsplash.com/1200x800/?red,sand dunes"},
+  {"id":"p42","name":"تندوف - الصحراء الغربية","state":"تندوف","type":"صحراء","description":"مساحات رملية شاسعة ومناظر صحراوية.","lat":27.6766,"lng":-8.1479,"image":"https://source.unsplash.com/1200x800/?desert,dunes"},
+  {"id":"p43","name":"حدائق البليدة","state":"البليدة","type":"طبيعة","description":"حدائق ومنتزهات قريبة من العاصمة.","lat":36.4705,"lng":2.8350,"image":"https://source.unsplash.com/1200x800/?garden,park"},
+  {"id":"p44","name":"مواقع أثرية قسنطينة","state":"قسنطينة","type":"آثاري","description":"بقايا ومواقع أثرية في الولاية.","lat":36.3650,"lng":6.6147,"image":"https://source.unsplash.com/1200x800/?archaeology,ruin"},
+  {"id":"p45","name":"شواطئ الطارف","state":"الطارف","type":"شواطئ","description":"ساحل جميل وشواطئ مناسبة للعائلات.","lat":36.7720,"lng":8.2890,"image":"https://source.unsplash.com/1200x800/?beach,family"},
+  {"id":"p46","name":"حدائق تيبازة","state":"تيبازة","type":"طبيعة","description":"مناطق خضراء قرب المواقع الأثرية.","lat":36.5890,"lng":2.4470,"image":"https://source.unsplash.com/1200x800/?coastal,garden"},
+  {"id":"p47","name":"منحدرات باتنة","state":"باتنة","type":"منحدر","description":"إطلالات جبلية ومناظر جميلة.","lat":35.5643,"lng":6.1750,"image":"https://source.unsplash.com/1200x800/?viewpoint,hill"},
+  {"id":"p48","name":"قسنطينة - فعاليات موسيقية","state":"قسنطينة","type":"ثقافي","description":"مهرجانات وموسيقى محلية.","lat":36.3650,"lng":6.6147,"image":"https://source.unsplash.com/1200x800/?music,festival"},
+  {"id":"p49","name":"مواقع الصيد البحري - عنابة","state":"عنابة","type":"مأكولات","description":"مطاعم وموانئ صيد تقدم مأكولات بحرية طازجة.","lat":36.9000,"lng":7.7667,"image":"https://source.unsplash.com/1200x800/?seafood,restaurant"},
+  {"id":"p50","name":"شواطئ بجاية","state":"بجاية","type":"شواطئ","description":"خليج وشواطئ ساحرة.","lat":36.7500,"lng":5.0667,"image":"https://source.unsplash.com/1200x800/?bay,coast"},
+  {"id":"p51","name":"منحدرات جيجل","state":"جيجل","type":"منحدر","description":"سواحل صخرية وإطلالات طبيعية.","lat":36.8100,"lng":5.7667,"image":"https://source.unsplash.com/1200x800/?cliffs,shore"},
+  {"id":"p52","name":"قصر تاوريرت","state":"تيارت","type":"تاريخي","description":"مواقع تاريخية معمارية في الولاية.","lat":35.3750,"lng":1.3194,"image":"https://source.unsplash.com/1200x800/?castle,old building"},
+  {"id":"p53","name":"مناطق ريفية - مستغانم","state":"مستغانم","type":"ريف","description":"قُرى وريف ساحر للمشي والاسترخاء.","lat":35.9344,"lng":0.0881,"image":"https://source.unsplash.com/1200x800/?countryside,village"},
+  {"id":"p54","name":"دير بني عزيز","state":"بشار","type":"تاريخي","description":"مواقع تراثية في الصحراء الغربية.","lat":31.6167,"lng":-2.2167,"image":"https://source.unsplash.com/1200x800/?desert,heritage"},
+  {"id":"p55","name":"سهول الأغواط","state":"الأغواط","type":"سهول","description":"مساحات فسيحة ذات طابع صحراوي معتدل.","lat":33.8833,"lng":2.8833,"image":"https://source.unsplash.com/1200x800/?plains,desert"},
+  {"id":"p56","name":"حدائق وهران","state":"وهران","type":"طبيعة","description":"متنزهات ومناطق استجمام في المدينة.","lat":35.6970,"lng":-0.6340,"image":"https://source.unsplash.com/1200x800/?city,park"},
+  {"id":"p57","name":"مواقع أثرية - سطيف","state":"سطيف","type":"آثاري","description":"آثار تاريخية قريبة من المدينة.","lat":36.1941,"lng":5.4131,"image":"https://source.unsplash.com/1200x800/?ancient,site2"},
+  {"id":"p58","name":"شواطئ مستغانم","state":"مستغانم","type":"شواطئ","description":"سواحل محمية وهادئة.","lat":35.9311,"lng":0.0892,"image":"https://source.unsplash.com/1200x800/?coast,beach2"},
+  {"id":"p59","name":"قمة جبلية محلية","state":"تيزي وزو","type":"قمة","description":"قمة جبلية تطل على وادي واسع.","lat":36.7100,"lng":4.0500,"image":"https://source.unsplash.com/1200x800/?peak,mountain2"},
+  {"id":"p60","name":"واد طويل - تبسة","state":"تبسة","type":"وديان","description":"وادي طويل ومناطق خضراء في الولاية.","lat":35.4080,"lng":8.1180,"image":"https://source.unsplash.com/1200x800/?long,river"},
+  {"id":"p61","name":"المدن الطينية - أدرار","state":"أدرار","type":"تاريخي","description":"مدن طينية وتراث معماري صحراوي.","lat":27.8740,"lng":0.2830,"image":"https://source.unsplash.com/1200x800/?mud,city"},
+  {"id":"p62","name":"شواطئ عين تيموشنت","state":"عين تيموشنت","type":"شواطئ","description":"سواحل لطيفة ومياه نقية.","lat":35.2886,"lng":-1.1458,"image":"https://source.unsplash.com/1200x800/?clear,water"},
+  {"id":"p63","name":"مواقع أثرية - بسكرة","state":"بسكرة","type":"آثاري","description":"آثار ومواقع تاريخية في الواحات.","lat":34.8590,"lng":5.7310,"image":"https://source.unsplash.com/1200x800/?ancient,desert"},
+  {"id":"p64","name":"بحيرات صغيرة - جيجل","state":"جيجل","type":"مياه","description":"بحيرات وجزر صغيرة على الساحل.","lat":36.8000,"lng":5.7500,"image":"https://source.unsplash.com/1200x800/?lagoon,island"},
+  {"id":"p65","name":"مقاهي الواجهة البحرية - وهران","state":"وهران","type":"قهوى","description":"مقاهي ومطاعم على البحر.","lat":35.6970,"lng":-0.6340,"image":"https://source.unsplash.com/1200x800/?cafe,seaside"},
+  {"id":"p66","name":"مناطق المحاجر القديمة - خنشلة","state":"خنشلة","type":"تاريخي","description":"مواقع أثرية ومحاجر قديمة.","lat":35.4320,"lng":7.1432,"image":"https://source.unsplash.com/1200x800/?quarry,ruins"},
+  {"id":"p67","name":"قنوات الري التقليدية - بسكرة","state":"بسكرة","type":"ثقافي","description":"نظام ري تقليدي وواحات.","lat":34.8583,"lng":5.7306,"image":"https://source.unsplash.com/1200x800/?irrigation,oasis"},
+  {"id":"p68","name":"مواقع الصيد - سكيكدة","state":"سكيكدة","type":"مأكولات","description":"موانئ صيد وأسواق بحرية.","lat":36.8765,"lng":6.9122,"image":"https://source.unsplash.com/1200x800/?fishing,harbor"},
+  {"id":"p69","name":"مواقع الرعي التقليدي","state":"ميلة","type":"ثقافي","description":"مناطق رعي وقُرى جبلية.","lat":36.4548,"lng":6.2644,"image":"https://source.unsplash.com/1200x800/?shepherd,village"},
+  {"id":"p70","name":"قلاع صغيرة - البليدة","state":"البليدة","type":"تاريخي","description":"قلاع ومآثر تاريخية صغيرة.","lat":36.4700,"lng":2.8333,"image":"https://source.unsplash.com/1200x800/?castle,ruins2"},
+  {"id":"p71","name":"شلالات محلية - بجاية","state":"بجاية","type":"طبيعة","description":"شلالات ووديان جبلية ساحرة.","lat":36.7560,"lng":5.0830,"image":"https://source.unsplash.com/1200x800/?waterfall,forest"},
+  {"id":"p72","name":"مراعي وريف - سيدي بلعباس","state":"سيدي بلعباس","type":"ريف","description":"مراعي ومساحات زراعية واسعة.","lat":35.1941,"lng":-0.6296,"image":"https://source.unsplash.com/1200x800/?pasture,farm"},
+  {"id":"p73","name":"متنزهات جبلية - الشلف","state":"الشلف","type":"طبيعة","description":"مناطق جبلية صغيرة وأنشطة خارجية.","lat":36.1631,"lng":1.3342,"image":"https://source.unsplash.com/1200x800/?hiking,trail"},
+  {"id":"p74","name":"مواقع أثرية - سوق أهراس","state":"سوق أهراس","type":"آثاري","description":"آثار ومدافن تاريخية قديمة.","lat":36.2861,"lng":7.9510,"image":"https://source.unsplash.com/1200x800/?tomb,ruins"},
+  {"id":"p75","name":"سهل الأغواط","state":"الأغواط","type":"سهول","description":"مساحات زراعية وقرب للواحات.","lat":33.8833,"lng":2.8833,"image":"https://source.unsplash.com/1200x800/?agriculture,fields"},
+  {"id":"p76","name":"حديقة وطنية - جيجل","state":"جيجل","type":"طبيعة","description":"محمية طبيعية وتشجير ساحلي.","lat":36.8000,"lng":5.7500,"image":"https://source.unsplash.com/1200x800/?national,park"},
+  {"id":"p77","name":"قصر البلدي القديم - تلمسان","state":"تلمسان","type":"تاريخي","description":"عمارة قديمة وأسواق تقليدية.","lat":34.8800,"lng":-1.3200,"image":"https://source.unsplash.com/1200x800/?market,old town"},
+  {"id":"p78","name":"شواطئ خلابة - عنابة","state":"عنابة","type":"شواطئ","description":"سواحل ومياه صافية.","lat":36.9000,"lng":7.7667,"image":"https://source.unsplash.com/1200x800/?turquoise,beach"},
+  {"id":"p79","name":"مواقع تاريخية - الميلّة","state":"ميلة","type":"تاريخي","description":"أطلال ومعالم محلية قديمة.","lat":36.4548,"lng":6.2644,"image":"https://source.unsplash.com/1200x800/?ruins,old"},
+  {"id":"p80","name":"قرى جبلية - تيارت","state":"تيارت","type":"قرى","description":"قرى جبلية وهندسة ريفية.","lat":35.3750,"lng":1.3194,"image":"https://source.unsplash.com/1200x800/?mountain village"},
+  {"id":"p81","name":"مناطق ريفية - سعيدة","state":"سعيدة","type":"ريف","description":"مناظر ريفية هادئة ومسارات مشي.","lat":34.8333,"lng":1.3333,"image":"https://source.unsplash.com/1200x800/?countryside,trail"},
+  {"id":"p82","name":"مرتفعات - بومرداس","state":"بومرداس","type":"هضاب","description":"مرتفعات ومناطق مشاهدة على الساحل.","lat":36.7660,"lng":3.5150,"image":"https://source.unsplash.com/1200x800/?view,hills"},
+  {"id":"p83","name":"مصايد وساحل - الشلف","state":"الشلف","type":"مأكولات","description":"مصايد محلية وأسواق سمك.","lat":36.1600,"lng":1.3330,"image":"https://source.unsplash.com/1200x800/?fishermen,sea"},
+  {"id":"p84","name":"حدائق ومدارس عمارة - المسيلة","state":"المسيلة","type":"ثقافي","description":"مناطق ثقافية وأسواق محلية.","lat":35.7050,"lng":4.5280,"image":"https://source.unsplash.com/1200x800/?culture,market"},
+  {"id":"p85","name":"واحة بني عباس","state":"بني عباس","type":"واحات","description":"مناظر وواحات في الصحراء الشمالية للجنوب الجزائري.","lat":35.5000,"lng":6.0000,"image":"https://source.unsplash.com/1200x800/?oasis,desert"},
+  {"id":"p86","name":"قنوات سقي قديمة - تيبازة","state":"تيبازة","type":"ثقافي","description":"آثار نظم ري تقليدية ومزارع ساحلية.","lat":36.5880,"lng":2.4460,"image":"https://source.unsplash.com/1200x800/?irrigation,ancient"},
+  {"id":"p87","name":"مواقع غوص - بومرداس","state":"بومرداس","type":"غوص","description":"مواقع غوص وشعاب قريبة من الساحل.","lat":36.7680,"lng":3.5170,"image":"https://source.unsplash.com/1200x800/?diving,coral"},
+  {"id":"p88","name":"مناطق ترفيه - البويرة","state":"البويرة","type":"طبيعة","description":"بحيرات ومتنزهات للترفيه العائلي.","lat":36.3740,"lng":3.8990,"image":"https://source.unsplash.com/1200x800/?recreation,lake"},
+  {"id":"p89","name":"قمة محلية - باتنة","state":"باتنة","type":"قمة","description":"قمة عالية بها مسارات ومناطق مراقبة.","lat":35.5643,"lng":6.1750,"image":"https://source.unsplash.com/1200x800/?summit,view"},
+  {"id":"p90","name":"مزارع نخيل - بسكرة","state":"بسكرة","type":"زراعة","description":"مزارع نخيل واسعة ومناظر وواحات.","lat":34.8583,"lng":5.7306,"image":"https://source.unsplash.com/1200x800/?date,palms"},
+  {"id":"p91","name":"متنزه محلي - البليدة","state":"البليدة","type":"حدائق","description":"متنزهات وعيون مياه محلية.","lat":36.4700,"lng":2.8333,"image":"https://source.unsplash.com/1200x800/?park,stream"},
+  {"id":"p92","name":"تلوعات محلية - الشريعة","state":"المدية","type":"هضاب","description":"تلوعات وهضاب صغيرة للرحلات.","lat":36.2667,"lng":2.7833,"image":"https://source.unsplash.com/1200x800/?hilltop,meadow"},
+  {"id":"p93","name":"بحرية محلية - عنابة","state":"عنابة","type":"بحري","description":"خليج ومرافق بحرية.","lat":36.9000,"lng":7.7667,"image":"https://source.unsplash.com/1200x800/?harbor,boats"},
+  {"id":"p94","name":"مناطق جرفية - جيجل","state":"جيجل","type":"طبيعة","description":"مواقع جرفية ومسطحات بحرية.","lat":36.8100,"lng":5.7667,"image":"https://source.unsplash.com/1200x800/?rocky,coast2"},
+  {"id":"p95","name":"مواقع الفن الشعبي - تيزي وزو","state":"تيزي وزو","type":"ثقافي","description":"معارض وفن شعبي تقليدي في القبائل.","lat":36.7110,"lng":4.0499,"image":"https://source.unsplash.com/1200x800/?folk,art"},
+  {"id":"p96","name":"مواقع سقف صخري - تمنراست","state":"تمنراست","type":"صخور","description":"تكوينات صخرية وتشكيلات طبيعية فريدة.","lat":22.7850,"lng":5.5228,"image":"https://source.unsplash.com/1200x800/?rock,formation"},
+  {"id":"p97","name":"شاطئ محلي صغير - وهران","state":"وهران","type":"شواطئ","description":"شاطئ هادئ بعيد عن الصخب.","lat":35.6940,"lng":-0.6400,"image":"https://source.unsplash.com/1200x800/?quiet,beach"},
+  {"id":"p98","name":"وادي محلي - سكيكدة","state":"سكيكدة","type":"وديان","description":"وادي ومسارات للمشي قرب المدينة.","lat":36.8765,"lng":6.9122,"image":"https://source.unsplash.com/1200x800/?valley,green"},
+  {"id":"p99","name":"مواقع تراثية - سوق أهراس","state":"سوق أهراس","type":"تاريخي","description":"مواقع أثرية وثقافة محلية غنية.","lat":36.2861,"lng":7.9510,"image":"https://source.unsplash.com/1200x800/?heritage,ancient2"},
+  {"id":"p100","name":"منطقة ريفية خلابة","state":"تيارت","type":"ريف","description":"مناطق ريفية خلابة ومسارات طبيعية هادئة.","lat":35.3750,"lng":1.3194,"image":"https://source.unsplash.com/1200x800/?rural,landscape"}
+];
+
+// --- التطبيق: تحميل/عرض/بحث/فلاتر/خريطة/تقييم/تعليقات/أقرب ---
+let map, markersLayer;
+let currentList = places.slice();
+let userLoc = null;
+
+// init map
+function initMap(){
+  map = L.map('map', {scrollWheelZoom:false}).setView([28.0,2.0],5);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19}).addTo(map);
+  markersLayer = L.layerGroup().addTo(map);
+  renderMarkers(places);
+}
+
+// render markers from list
+function renderMarkers(list){
+  markersLayer.clearLayers();
+  list.forEach(p=>{
+    if(p.lat && p.lng){
+      const m = L.marker([p.lat,p.lng]).addTo(markersLayer);
+      m.bindPopup(`<strong>${p.name}</strong><br>${p.state}<br><button onclick="openDetail('${p.id}')">عرض</button>`);
+    }
+  });
+}
+
+// render grid cards
+function renderGrid(list){
+  currentList = list;
+  const grid = document.getElementById('grid');
+  document.getElementById('resultsInfo').innerText = `عرض ${list.length} نتيجة`;
+  grid.innerHTML = '';
+  if(list.length===0){
+    grid.innerHTML = `<div class="card"><p>لا توجد نتائج.</p></div>`;
+    markersLayer.clearLayers();
+    return;
+  }
+  list.forEach(p=>{
+    const card = document.createElement('div'); card.className='card';
+    card.innerHTML = `
+      <img src="${p.image}" alt="${p.name}" loading="lazy" onerror="this.src='https://upload.wikimedia.org/wikipedia/commons/6/6c/No_image_available.svg'">
+      <h3 style="margin:8px 0 4px">${p.name}</h3>
+      <div class="meta"><span class="badge">${p.type}</span><span class="small">${p.state}</span></div>
+      <p class="small" style="margin-top:6px">${p.description}</p>
+      <div style="display:flex;gap:8px;margin-top:8px">
+        <button onclick="openDetail('${p.id}')">📄 عرض التفاصيل</button>
+        <button class="ghost" onclick="showNearby('${p.id}')">📍 أماكن قريبة</button>
+      </div>
+    `;
+    grid.appendChild(card);
+  });
+  renderMarkers(list);
+}
+
+// Search & filter (normalized)
+function doSearch(term){
+  const n = normalizeText(term);
+  if(!n) { renderGrid(places); map.setView([28.0,2.0],5); return; }
+  const res = places.filter(p=>{
+    return normalizeText(p.state||p.wilaya||'').includes(n) ||
+           normalizeText(p.name).includes(n) ||
+           normalizeText(p.description).includes(n);
+  });
+  renderGrid(res);
+  if(res.length>0 && res[0].lat) map.setView([res[0].lat,res[0].lng],8);
+}
+
+// event listeners
+document.getElementById('searchBtn').addEventListener('click', ()=> doSearch(document.getElementById('searchBox').value));
+document.getElementById('searchBox').addEventListener('input', (e)=> doSearch(e.target.value));
+document.getElementById('clearBtn').addEventListener('click', ()=> { document.getElementById('searchBox').value=''; renderGrid(places); map.setView([28.0,2.0],5); });
+document.getElementById('showAllBtn').addEventListener('click', ()=> { renderGrid(places); map.setView([28.0,2.0],5); });
+
+// filter buttons
+document.querySelectorAll('.filterBtn').forEach(b=>{
+  b.addEventListener('click', ()=> {
+    const t = b.dataset.type;
+    const res = places.filter(p => (p.type||'').includes(t) || normalizeText(p.description).includes(normalizeText(t)) || normalizeText(p.name).includes(normalizeText(t)));
+    renderGrid(res);
+    if(res.length>0 && res[0].lat) map.setView([res[0].lat,res[0].lng],8);
+  });
+});
+
+// geolocation (find nearby)
+document.getElementById('locateBtn').addEventListener('click', ()=>{
+  if(!navigator.geolocation){ alert('المتصفح لا يدعم تحديد الموقع'); return; }
+  navigator.geolocation.getCurrentPosition(pos=>{
+    userLoc = {lat: pos.coords.latitude, lng: pos.coords.longitude};
+    L.marker([userLoc.lat,userLoc.lng], {title:'موقعك'}).addTo(markersLayer).bindPopup('أنت هنا').openPopup();
+    // show 10 nearest
+    const withDist = places.map(p => ({...p, dist: calcDist(userLoc.lat,userLoc.lng,p.lat,p.lng)})).filter(x=>x.dist!==null);
+    withDist.sort((a,b)=>a.dist-b.dist);
+    renderGrid(withDist.slice(0,12));
+    if(withDist.length>0) map.setView([withDist[0].lat,withDist[0].lng],9);
+  }, err=> alert('فشل تحديد الموقع: '+err.message));
+});
+
+// distance Haversine (km)
+function calcDist(lat1,lon1,lat2,lon2){
+  lat1=Number(lat1);lon1=Number(lon1);lat2=Number(lat2);lon2=Number(lon2);
+  if(!lat2||!lon2) return null;
+  const R=6371;
+  const dLat=(lat2-lat1)*Math.PI/180;
+  const dLon=(lon2-lon1)*Math.PI/180;
+  const a=Math.sin(dLat/2)*Math.sin(dLat/2)+Math.cos(lat1*Math.PI/180)*Math.cos(lat2*Math.PI/180)*Math.sin(dLon/2)*Math.sin(dLon/2);
+  const c=2*Math.atan2(Math.sqrt(a),Math.sqrt(1-a));
+  return Math.round((R*c)*10)/10;
+}
+
+// show nearby to a place
+function showNearby(id){
+  const origin = places.find(p=>p.id===id);
+  if(!origin || !origin.lat) return alert('لا توجد إحداثيات كافية لهذا المكان');
+  const withDist = places.map(p=>({...p, dist: calcDist(origin.lat,origin.lng,p.lat,p.lng)})).filter(x=>x.dist!==null && x.id!==id && x.dist<=200);
+  withDist.sort((a,b)=>a.dist-b.dist);
+  if(withDist.length===0) return alert('لا توجد أماكن قريبة خلال 200 كم');
+  renderGrid(withDist);
+  if(withDist[0].lat) map.setView([withDist[0].lat, withDist[0].lng],9);
+}
+
+// Detail view, ratings & comments (localStorage)
+function openDetail(id){
+  const place = places.find(p=>p.id===id);
+  if(!place) return;
+  document.querySelector('.container').scrollIntoView({behavior:'smooth'});
+  // open popup in map
+  map.setView([place.lat||28, place.lng||3], 11);
+  // build detail card
+  const card = document.getElementById('detailCard');
+  const ratings = loadRatings(place.id);
+  card.innerHTML = `
+    <h2 style="margin-top:0">${place.name}</h2>
+    <div class="meta"><span class="badge">${place.type}</span><span class="small">${place.state}</span></div>
+    <img src="${place.image}" alt="${place.name}">
+    <p style="margin-top:8px">${place.description}</p>
+    <div style="margin-top:6px"><strong>التقييم الحالي:</strong> <span id="avgRating">${ratings.avg}</span> ★ &nbsp; (<span id="countRating">${ratings.count}</span>)</div>
+    <div style="margin-top:10px">
+      <label>قيم المكان:</label>
+      <div id="starsInput" style="display:inline-block;margin-right:8px"></div>
+      <button onclick="saveRating('${place.id}')">حفظ التقييم</button>
+    </div>
+    <div style="margin-top:10px">
+      <label>أضف تعليق:</label><br>
+      <textarea id="commentText" rows="3" style="width:100%;padding:8px;border-radius:6px;border:1px solid #ddd"></textarea>
+      <div style="margin-top:6px"><button onclick="saveComment('${place.id}')">نشر التعليق</button></div>
+    </div>
+    <div id="commentsList" style="margin-top:12px"></div>
+  `;
+  // show stars input
+  renderStarsInput('starsInput', place.id);
+  renderComments(place.id);
+  // scroll
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+
+// ratings storage helper
+function ratingKey(id){ return 'anes_rating_' + id; }
+function loadRatings(id){
+  const arr = JSON.parse(localStorage.getItem(ratingKey(id))||'[]');
+  const count = arr.length;
+  const avg = count? Math.round((arr.reduce((s,v)=>s+v,0)/count)*10)/10 : 0;
+  return {count,avg,items:arr};
+}
+function saveRatingFor(id, value){
+  const arr = JSON.parse(localStorage.getItem(ratingKey(id))||'[]');
+  arr.push(value);
+  localStorage.setItem(ratingKey(id), JSON.stringify(arr));
+}
+
+// render star inputs
+function renderStarsInput(containerId, placeId){
+  const container = document.getElementById(containerId);
+  container.innerHTML = '';
+  for(let i=1;i<=5;i++){
+    const span = document.createElement('span');
+    span.className = 'stars';
+    span.innerText = '☆';
+    span.style.padding = '2px';
+    span.dataset.value = i;
+    span.addEventListener('click', ()=> {
+      // highlight
+      [...container.children].forEach((c,idx)=> c.innerText = (idx < i ? '★' : '☆'));
+      container.dataset.selected = i;
+    });
+    container.appendChild(span);
+  }
+}
+
+// save rating clicked in detail
+function saveRating(placeId){
+  const container = document.getElementById('starsInput');
+  const selected = Number(container.dataset.selected || 0);
+  if(!selected) return alert('اختر عدد النجوم أولا');
+  saveRatingFor(placeId, selected);
+  const r = loadRatings(placeId);
+  document.getElementById('avgRating').innerText = r.avg;
+  document.getElementById('countRating').innerText = r.count;
+  alert('شكراً على تقييمك!');
+}
+
+// comments
+function commentsKey(id){ return 'anes_comments_' + id; }
+function saveComment(id){
+  const text = document.getElementById('commentText').value.trim();
+  if(!text) return alert('اكتب تعليقاً قبل النشر');
+  const arr = JSON.parse(localStorage.getItem(commentsKey(id))||'[]');
+  arr.unshift({text,ts: new Date().toISOString()});
+  localStorage.setItem(commentsKey(id), JSON.stringify(arr));
+  document.getElementById('commentText').value = '';
+  renderComments(id);
+}
+function renderComments(id){
+  const arr = JSON.parse(localStorage.getItem(commentsKey(id))||'[]');
+  const list = document.getElementById('commentsList');
+  if(!arr || arr.length===0) { list.innerHTML = '<p class="small">لا توجد تعليقات بعد — كن أول من يعلق!</p>'; return; }
+  list.innerHTML = arr.map(c=>`<div class="comment"><div style="font-size:12px;color:#666">${new Date(c.ts).toLocaleString()}</div><div style="margin-top:6px">${c.text}</div></div>`).join('');
+}
+
+// back button
+document.getElementById('backBtn').addEventListener('click', ()=> {
+  document.getElementById('detailView').style.display='none';
+  // scroll to top of results
+  document.getElementById('grid').scrollIntoView({behavior:'smooth'});
+});
+
+// when clicking openDetail from marker popup, window will call openDetail (already defined)
+
+// initial render
+window.addEventListener('load', ()=>{
+  initMap();
+  renderGrid(places);
+  // attach openDetail to window so popup button can call it
+  window.openDetail = function(id){
+    openDetail(id);
+    document.getElementById('detailView').style.display='block';
+  };
+});
+
+// helper: open detail must be global for popup buttons
+window.showNearby = showNearby;
+
+// Small UX: clicking a card image opens detail
+document.addEventListener('click', (e)=>{
+  const btn = e.target.closest('.card button');
+  if(!btn) return;
+});
+
+// end script
+</script>
+
+</body>
+</html>
